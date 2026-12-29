@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>천문연구 — 역법과 시각의 3D 원리</title>
+<meta name="description" content="표준시·진태양시·자평진전 당시의 시각, 절기와 윤달, 시대별 역법의 원리를 3D로 돌려 보며 이해하는 학습 앱.">
+<meta name="theme-color" content="#0e1518">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="천문연구">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
+<style>
+/* 바탕은 천상열차분야지도의 돌, 선은 그 새김. 색은 장식이 아니라 뜻이다:
+   노랑 = 진짜 해, 하늘 = 평균태양, 파랑 = 표준시, 붉은빛 = 내 고장, 초록 = 자평진전 당시 */
+:root{
+  --stone:#0e1518; --slab:#162126; --slab-2:#1e2c32; --line:#2d3f46; --ink:#e9eee9; --mut:#9db0b4; --gold:#ffb83d; --std:#5b9dff; --local:#ff7d68;
+  --serif:"Noto Serif KR","Source Han Serif K","Nanum Myeongjo",Batang,"Apple SD Gothic Neo",serif;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;word-break:keep-all;overflow-wrap:break-word;overflow:hidden;background:var(--stone);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;color-scheme:dark;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hj{font-family:var(--serif);font-weight:600}
+h2,h3,h4,p{margin:0}
+
+#app{display:grid;height:100dvh;grid-template:auto minmax(0,1fr) auto auto / minmax(0,1fr);grid-template-areas:"top" "stage" "sheet" "tabs"}
+#top{grid-area:top;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line)}
+#top h1{margin:0;font:700 17px/1.2 var(--serif);white-space:nowrap}#title{display:none}
+#moment{margin-left:auto;display:flex;gap:8px;align-items:baseline;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--slab);font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+#moment b{font-weight:600}#moment span{color:var(--mut)}
+
+#stage{grid-area:stage;position:relative;overflow:hidden;min-height:0}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lb{position:absolute;left:0;top:0;padding:1px 6px;font-size:12.5px;font-weight:650;line-height:1.45;white-space:nowrap;color:var(--c,var(--ink));background:rgba(14,21,24,.74);border-radius:4px;font-variant-numeric:tabular-nums;will-change:transform}
+.lb.sm{font-size:11.5px;font-weight:550}.lb.hj{font-size:17px;background:none;text-shadow:0 0 4px #000}.lb.bare{background:none;text-shadow:0 0 3px #000,0 0 3px #000}
+#hud{position:absolute;left:8px;top:8px;padding:3px 8px 5px 6px;border-radius:8px;background:rgba(14,21,24,.6);display:grid;pointer-events:none;font-size:13px;line-height:1.4;text-shadow:0 0 6px var(--stone),0 0 6px var(--stone);color:var(--ink)}
+#hud b{font-weight:650}#hud .big{font-size:25px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#hud .hj{font-size:1.08em}#hud .phase{width:46px;height:46px;margin-bottom:4px}
+#play{position:absolute;left:12px;bottom:10px;display:flex;gap:6px}
+#home{position:absolute;right:12px;bottom:10px}
+.pill{min-height:38px;padding:6px 13px;border:1px solid var(--line);border-radius:8px;background:rgba(22,33,38,.88);font-size:13.5px;font-weight:600}
+.pill[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a05}
+.pill.hint{border-color:var(--gold)}
+#nogl{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;color:var(--mut)}#nogl[hidden]{display:none}
+
+#sheet{grid-area:sheet;height:43dvh;display:flex;flex-direction:column;min-height:0;background:var(--slab);border-top:1px solid var(--line);transition:height .22s ease}
+#app[data-sheet=min] #sheet{height:92px}#app[data-sheet=full] #sheet{height:74dvh}
+#grip{flex:none;display:grid;place-items:center;height:24px;width:100%;touch-action:none}
+#grip::before{content:"";width:44px;height:4px;border-radius:2px;background:#4a6069}
+#body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 22px}
+#app[data-sheet=min] #body{overflow:hidden}
+
+.step h2{font-size:17.5px;line-height:1.35;font-weight:700;text-wrap:balance}
+.step p{margin-top:6px;color:#d3dcd9;text-wrap:pretty;max-width:62ch}
+.step p b{color:var(--ink);font-weight:700}
+.step .nav{display:flex;align-items:center;gap:8px;margin-top:12px}
+.dots{display:flex;flex:1;justify-content:center}
+.dots button{width:22px;height:38px;display:grid;place-items:center}
+.dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:#48606a}.dots button[aria-current=true]::before{background:var(--gold);transform:scale(1.35)}
+.btn{min-height:40px;padding:7px 16px;border:1px solid var(--line);border-radius:8px;font-weight:600;font-size:14px}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#10191c}.btn:disabled{opacity:.35;cursor:default}
+.moved{margin-top:8px;font-size:12.5px;color:var(--mut)}.moved button{color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:4px 2px}
+
+.sec{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.sec>h3{font-size:14px;font-weight:700;margin-bottom:10px}
+.ctl{display:grid;gap:4px;margin-bottom:12px}
+.ctl .hd{display:flex;justify-content:space-between;font-size:13.5px;color:var(--mut)}.ctl .hd b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#44595f}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#44595f}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--ink);border:0}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--ink);border:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;font-weight:600;color:#c5d1d0}
+.seg button[aria-pressed=true]{background:var(--slab-2);border-color:var(--gold);color:var(--ink)}
+.tog{display:flex;align-items:center;gap:10px;min-height:42px;width:100%;text-align:left;font-size:14px}
+.tog i{flex:none;width:38px;height:22px;border-radius:11px;background:#3a4d54;position:relative;transition:background .15s}.tog i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.tog[aria-checked=true] i{background:#b77d15}.tog[aria-checked=true] i::after{transform:translateX(16px)}
+
+.rows{display:grid;gap:4px}.row{display:grid;grid-template-columns:minmax(0,1fr) 42px 44px 34px 70px;gap:6px;align-items:center;min-height:42px;padding:4px 10px;width:100%;text-align:left;border:1px solid transparent;border-radius:8px;background:var(--slab-2);font-size:13px;font-variant-numeric:tabular-nums}
+.row.head{min-height:0;background:none;color:var(--mut);font-size:12px;padding-block:0}.row .nm{font-weight:650;color:var(--c)}.row.head .nm{color:inherit;font-weight:400}
+.row.on{border-color:var(--c)}.row .tm{font-weight:700}.row .df{color:var(--mut);font-size:12.5px}.row .gz2{white-space:nowrap}.row .none{grid-column:2/-1;color:var(--mut)}
+.eq{margin-top:12px!important;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+.note{margin-top:6px!important;font-size:13px;color:var(--mut)}
+.verdict{margin-top:10px!important;padding:9px 12px;border-radius:8px;background:var(--slab-2);font-size:13.5px}.verdict.split{background:#43291f}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}.kv>div{display:grid;padding:7px 11px;border-radius:8px;background:var(--slab-2);font-size:12.5px}.kv span{color:var(--mut)}.kv b{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}.kv b .hj,.kv span.hj{font-size:1.1em;color:inherit}
+details{margin-top:12px}summary{cursor:pointer;min-height:38px;padding:7px 0;font-size:14px;font-weight:600}
+.tb{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.tb th{text-align:left;color:var(--mut);font-weight:500}.tb th,.tb td{padding:5px 6px 5px 0;border-bottom:1px solid var(--line)}.tb i{font-style:normal;color:var(--mut)}.tb .mj td:first-child{font-weight:700}.tb .on td{color:var(--gold)}
+.deep h4{font-size:14px;margin:16px 0 4px}.deep p{margin:0 0 9px;font-size:14px;color:#cdd7d5;max-width:64ch}.deep dl{margin:0;font-size:13px}.deep dt{font-weight:650;margin-top:8px}.deep dd{margin:0;color:var(--mut)}
+.chart{width:100%;max-width:560px;display:block}.chart path{fill:none}.chart .ax line{stroke:#3a4d54}.chart text{fill:var(--mut);font-size:10.5px}.chart .now{stroke:var(--ink);stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut)}.legend span::before{content:"";display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:5px;margin-top:8px}.months>div{display:grid;padding:6px 9px;border-radius:8px;border:1px solid transparent;background:var(--slab-2);font-size:12px;line-height:1.4;color:var(--mut)}.months b{font-size:15px;color:var(--ink)}.months .leap{background:#5a2c22;color:#f3cfc7}.months .on{border-color:var(--gold)}
+.cal{margin:0;border-bottom:1px solid var(--line)}.cal summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-weight:400}.cal .hj{color:var(--mut)}.cal .when{margin-left:auto;font-size:12.5px;color:var(--mut)}.cal em{flex-basis:100%;font-style:normal;font-size:12.5px;color:var(--gold)}.cal p{font-size:14px;margin-bottom:9px}.cal .note{margin-bottom:12px}
+
+#tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(6,1fr);background:var(--stone);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{display:grid;justify-items:center;gap:2px;padding:7px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
+#tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#tabs button[aria-selected=true]{color:var(--gold)}
+
+dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--slab);color:var(--ink)}
+dialog::backdrop{background:rgba(5,9,11,.66)}dialog h2{font-size:17px;margin-bottom:12px}
+.fld{display:grid;gap:4px;margin-bottom:12px;font-size:13px;color:var(--mut)}.fld input,.fld select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--stone);color:var(--ink);font:inherit;font-size:16px}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:10px}.pre{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}.pre button{padding:8px 11px;text-align:left;border:1px solid var(--line);border-radius:8px;font-size:13.5px;font-weight:600;line-height:1.35}.pre small{display:block;font-weight:400;color:var(--mut)}
+.foot{display:flex;gap:8px;justify-content:flex-end}
+
+@media (max-width:899px) and (min-height:561px){#app[data-sheet=full] :is(#play,#home){display:none}}
+/* 짧은 가로 화면과 넓은 화면: 그림 옆에 글을 둔다 */
+@media (min-width:900px),(orientation:landscape) and (max-height:560px){
+  #app{grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) clamp(320px,34vw,460px);grid-template-areas:"top top" "stage sheet" "tabs sheet"}
+  #app #sheet,#app[data-sheet] #sheet{height:auto;border-top:0;border-left:1px solid var(--line)}#grip{display:none}#body{padding-top:18px}
+  .brand{display:none}#title{display:inline}
+}
+@media (max-width:360px){.row{grid-template-columns:minmax(0,1fr) 44px 34px 70px}.row .df{display:none}#top h1{font-size:15px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app" data-sheet="half">
+  <header id="top"><h1><span class="brand">천문연구</span><span id="title"></span></h1><button id="moment" aria-haspopup="dialog" aria-label="기준 순간과 고장 바꾸기"></button></header>
+  <main id="stage">
+    <div id="labels" aria-hidden="true"></div>
+    <div id="hud" aria-live="off"></div>
+    <div id="play"></div>
+    <button id="home" class="pill" aria-label="시점을 처음 자리로">제자리</button>
+    <div id="nogl" hidden><p>이 브라우저에서는 3D(WebGL)를 쓸 수 없습니다.<br>글과 표는 그대로 볼 수 있습니다.</p></div>
+  </main>
+  <section id="sheet" aria-label="설명과 조작">
+    <button id="grip" aria-label="설명 칸 크기 바꾸기"></button>
+    <div id="body"><div id="step" class="step"></div><div id="ctl" class="sec"></div><div id="live" class="sec"></div><div id="deep" class="sec deep"></div></div>
+  </section>
+  <nav id="tabs" role="tablist" aria-label="장면"></nav>
+</div>
+<dialog id="dlg" aria-labelledby="dlgt">
+  <form method="dialog"><h2 id="dlgt">기준 순간</h2>
+    <div class="two"><label class="fld">날짜(양력)<input type="date" id="fd" min="1600-01-01" max="2100-12-31" required></label><label class="fld">시각<input type="time" id="ft" required></label></div>
+    <label class="fld">고장<select id="fp"></select></label>
+    <p class="note" id="fnote" style="margin:0 0 14px!important"></p>
+    <div class="pre" id="pre"></div>
+    <div class="foot"><button type="button" class="btn" id="fnow">지금</button><span style="flex:1"></span><button class="btn" value="x" formnovalidate>닫기</button><button class="btn pri" value="ok">적용</button></div>
+  </form>
+</dialog>
+<script src="./assets/three.bundle.js"></script>
+<script src="./assets/coast.js"></script>
+<script src="./assets/astro.js"></script>
+<script src="./assets/content.js"></script>
+<script src="./assets/kit.js"></script>
+<script src="./assets/scenes-sky.js"></script>
+<script src="./assets/scenes-orbit.js"></script>
+<script src="./assets/app.js"></script>
+</body>
+</html>
