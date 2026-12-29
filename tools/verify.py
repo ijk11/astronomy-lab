@@ -69,6 +69,12 @@ with sync_playwright() as p:
           await new Promise(r=>setTimeout(r,1000));on=false;const d=App.R.jd-j;App.play(null);return{fps:n,d}}""", kind)
         ok(f"{sid} {kind}", r["d"] > 0, f"{r['fps']:.0f}fps, {r['d']:.2f}일 흐름")
 
+    for step, kind, key in [(0, "eon", "year"), (5, "tilt", "year"), (6, "nut", "ny"), (7, "wob", "wy")]:
+        page.evaluate(f"App.goScene('axis',true);App.goStep({step},true)")
+        r = page.evaluate("""async([k,p])=>{const j=App.R.jd;let n=0,on=true;const f=()=>{n++;on&&requestAnimationFrame(f)};requestAnimationFrame(f);App.play(k);
+          await new Promise(r=>setTimeout(r,1000));on=false;const y=App.state.p[p];App.play(null);return{fps:n,y,same:App.R.jd===j}}""", [kind, key])
+        ok(f"axis {kind}", r["y"] is not None and r["same"], f"{r['fps']:.0f}fps, {r['y']:.1f}, 기준 순간 그대로 {r['same']}")
+
     print("\n조작")
     page.evaluate("App.goScene('clock',true);App.goStep(0,true)")
     page.click("#moment")
@@ -82,15 +88,21 @@ with sync_playwright() as p:
     r = page.evaluate("({lon:App.R.place.lon,c:App.R.clock.hour*60+App.R.clock.minute})")
     ok("경도를 바꿔도 시계 시각은 그대로", r["lon"] == 120 and r["c"] == 23 * 60 + 10, r)
 
+    page.set_viewport_size({"width": 812, "height": 375})
+    r = page.evaluate("""()=>{const bad=[],b=document.getElementById('body');for(const s of Scenes){App.goScene(s.id,true);for(let i=0;i<s.steps.length;i++){App.goStep(i,true);
+      if(b.scrollWidth>b.clientWidth+1)bad.push(s.id+(i+1))}}return bad}""")
+    ok("가로 화면에서 글이 넘치지 않음", not r, r or "")
+    page.set_viewport_size({"width": 390, "height": 844})
+
     print("\n오프라인")
     page.evaluate("navigator.serviceWorker.ready.then(()=>1)")
     page.wait_for_timeout(500)
     keys = page.evaluate("caches.keys().then(async k=>[k,(await (await caches.open(k[0])).keys()).length])")
-    ok("껍데기 캐시", keys[1] >= 14, keys)
+    ok("껍데기 캐시", keys[1] >= 15, keys)
     srv.shutdown(); srv.server_close(); ctx.set_offline(True)
     try:
         page.reload(); page.wait_for_function("window.App && App.R", timeout=8000)
-        ok("서버를 끄고 다시 열기", page.locator("#tabs button").count() == 6)
+        ok("서버를 끄고 다시 열기", page.locator("#tabs button").count() == 7)
     except Exception as e:
         ok("서버를 끄고 다시 열기", False, str(e)[:200])
     ok("콘솔 오류 없음", not errs, errs[:5] or "")

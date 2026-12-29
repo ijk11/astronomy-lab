@@ -106,5 +106,24 @@ console.log('\n[7] 이슬람력 설날');
     near('daming', 365.24281); near('shoushi', 365.2425, 29.530593);
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
+console.log('\n[9] 자전축 — 현대 식, 그리고 원나라의 실측과 대조');
+{
+  const { xiu, stars } = load('content.js', 'CONTENT'), AX = A.axisAt;
+  const iau = (y) => { const T = (y - 2000) / 100; return (5028.796195 * T + 1.1054348 * T * T) / 3600; };
+  ok('세차: IAU 2006 식과 1000~3000년 0.001° 안', [1000, 1500, 2500, 3000].every((y) => Math.abs(AX(y).prec - iau(y)) < 1e-3));
+  ok('황도 경사각: 기존 식과 1000~3000년 0.001° 안', [1000, 1500, 2026, 2500, 3000].every((y) => Math.abs(AX(y).eps - A.obliquity(A.toJD(y, 1, 1))) < 1e-3));
+  // 元史 권52 〈周天列宿度〉 至元所測 — 1280년의 28수 폭(옛 도수). 觜 5분, 參 11도 10분
+  const W = [12.1, 9.2, 16.3, 5.6, 6.5, 19.1, 10.4, 25.2, 7.2, 11.35, 8.95, 15.4, 17.1, 8.6, 16.6, 11.8, 15.6, 11.3, 17.4, .05, 11.1, 33.3, 2.2, 13.3, 6.3, 17.25, 18.75, 17.3];
+  const ra = xiu.map((x) => A.raOf(x.slice(2), AX(1280))), d = W.map((w, i) => (((ra[(i + 1) % 28] - ra[i] + 540) % 360) - 180) * 365.2575 / 360 - w);
+  ok('1280년 28수의 폭: 원사의 실측과 모두 0.2도 안', d.every((v) => Math.abs(v) < .2), `가장 큰 차 ${Math.max(...d.map(Math.abs)).toFixed(2)}도`);
+  const s = A.solsticeMansion(AX(1280), xiu); ok('수시력의 동지점 箕 10도', s.cn === '箕' && Math.abs(s.du - 10) < .5, s.cn + s.du.toFixed(2));
+  const n = A.solsticeMansion(AX(-450), xiu); ok('기원전 5세기 동지점은 牛의 첫머리', n.cn === '牛' && n.du < 1, n.cn + n.du.toFixed(2));
+  const near = (id, a, b) => { let r = 99, y = a; for (let q = a; q <= b; q += 5) { const e = A.poleDistance(stars[id], AX(q)); if (e < r) { r = e; y = q; } } return [y, r]; };
+  const p = near('polaris', 1900, 2300), t = near('thuban', -3500, -2000);
+  ok('북극성은 2100년 무렵 0.46°까지', Math.abs(p[0] - 2101) < 15 && Math.abs(p[1] - .46) < .02, `${p[0]}년 ${p[1].toFixed(2)}°`);
+  ok('투반은 기원전 2800년 무렵 0.2° 안', Math.abs(t[0] + 2790) < 60 && t[1] < .2, `${t[0]}년 ${t[1].toFixed(2)}°`);
+  // 장동을 뺀 절기 시각의 차 = Δψ / 태양의 하루 걸음
+  let mx = 0; for (let j = 2451545; j < 2451545 + 6800; j += 5) mx = Math.max(mx, Math.abs(A.nutation(j).psi)); ok('장동은 절기를 최대 7분 남짓 옮긴다', mx / 3548.2 * 1440 > 6.9 && mx / 3548.2 * 1440 < 7.8, (mx / 3548.2 * 1440).toFixed(1) + '분');
+}
 console.log(`\n통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

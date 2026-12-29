@@ -63,8 +63,9 @@ var App = (function () {
   }
 
   /* ── 시간 흘리기 ── */
-  const SPEED = { day: 1 / 20, month: 2.2, year: 16 }, PLAY = { clock: ['day', 'year'], dial: ['day', 'year'], eot: ['year'], orbit: ['year'], moon: ['month', 'year'], history: [] }, PNAME = { day: '하루 재생', month: '한 달 재생', year: '한 해 재생' };
+  const SPEED = { day: 1 / 20, month: 2.2, year: 16 }, PLAY = { clock: ['day', 'year'], dial: ['day', 'year'], eot: ['year'], orbit: ['year'], moon: ['month', 'year'], history: [] }, PNAME = { day: '하루 재생', month: '한 달 재생', year: '한 해 재생', eon: '세월 재생', tilt: '기울기 재생', nut: '장동 재생', wob: '극운동 재생' };
   function advance(dt) {
+    if (scene().flow) { scene().flow(playing.kind, dt, state, R); return refresh(true); }   // 기준 순간은 건드리지 않는다
     forget();
     if (playing.kind === 'year') { playing.acc += dt * SPEED.year; state.smooth = playing.base + playing.acc; state.jd = playing.base + Math.floor(playing.acc); }   // 시계 시각은 지키고 날짜만 넘긴다
     else { state.jd += dt * SPEED[playing.kind]; state.smooth = null; }
@@ -74,7 +75,7 @@ var App = (function () {
   function play(kind) { playing = kind && (!playing || playing.kind !== kind) ? { kind, base: state.jd, acc: 0 } : null; if (!playing) state.smooth = null; drawPlay(); refresh(); }
   function drawPlay() {
     const s = scene(), q = s.steps[state.step[s.id] || 0];
-    $('play').innerHTML = (state.scene === 'moon' && state.p.leap ? ['year'] : PLAY[s.id]).map((k) => `<button class="pill${q.play === k ? ' hint' : ''}" data-act="play" data-v="${k}" aria-pressed="${playing?.kind === k}">${playing?.kind === k ? '멈춤' : PNAME[k]}</button>`).join('');
+    $('play').innerHTML = (s.plays ? s.plays(state) : state.scene === 'moon' && state.p.leap ? ['year'] : PLAY[s.id]).map((k) => `<button class="pill${q.play === k ? ' hint' : ''}" data-act="play" data-v="${k}" aria-pressed="${playing?.kind === k}">${playing?.kind === k ? '멈춤' : PNAME[k]}</button>`).join('');
   }
 
   /* ── 갱신 ── */
@@ -84,7 +85,7 @@ var App = (function () {
     if (gl) { const g = root(s); for (const [k, v] of Object.entries(roots)) v.visible = k === s.id; s.update(R, state); void g; dirty = true; put($('hud'), s.hud(R, state)); }
     put($('moment'), `<b>${Fmt.date(c)} ${Fmt.hm(c)}</b><span>${R.place.name}</span>`);
     const t = performance.now(); if (quick && t - liveAt < 160) return; liveAt = t;
-    if (gl) { const el = $('live'), open = [...el.querySelectorAll('details')].map((d) => d.open), html = '<h3>' + ({ history: '역대 역법', eot: '한 해의 균시차', orbit: '월주와 절기', moon: '음력 달력', dial: '읽은 값', clock: '같은 순간을 네 가지로 읽으면' })[s.id] + '</h3>' + s.live(R, state); if (el._h !== html) { const same = el._s === s.id; el._s = s.id; put(el, html); if (same) el.querySelectorAll('details').forEach((d, i) => { d.open = open[i]; }); } }
+    if (gl) { const el = $('live'), open = [...el.querySelectorAll('details')].map((d) => d.open), html = '<h3>' + ({ history: '역대 역법', eot: '한 해의 균시차', orbit: '월주와 절기', axis: '축의 자리', moon: '음력 달력', dial: '읽은 값', clock: '같은 순간을 네 가지로 읽으면' })[s.id] + '</h3>' + s.live(R, state); if (el._h !== html) { const same = el._s === s.id; el._s = s.id; put(el, html); if (same) el.querySelectorAll('details').forEach((d, i) => { d.open = open[i] ?? d.open; }); } }
     syncControls(); if (!playing) save();
   }
 
@@ -140,12 +141,13 @@ var App = (function () {
   const ICON = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 12V5M12 12l5 3"/>', dial: '<path d="M3 10a9 9 0 0 0 18 0zM12 19V10M7 10c0 4 2 7 5 8.500M17 10c0 4-2 7-5 8.500"/>',
     eot: '<path d="M12 11c-3-2-4-7 0-7s3 5 0 7c-5 3-5 10 0 10s5-7 0-10z"/>', orbit: '<ellipse cx="12" cy="12" rx="9.500" ry="6"/><circle cx="10" cy="12" r="2"/><circle cx="20" cy="9" r="1.200"/>',
+    axis: '<circle cx="12" cy="14" r="6.500"/><path d="M8.500 22.500 15.800 4M10 3.500c2-1.600 8-1.200 9.500 1.200"/>',
     moon: '<path d="M15 3.500A9 9 0 1 0 20.500 15 7.500 7.500 0 0 1 15 3.500z"/>', history: '<ellipse cx="12" cy="5" rx="7" ry="2.500"/><path d="M5 5v14c0 1.400 3 2.500 7 2.500s7-1.100 7-2.500V5M5 10c4 4 10 0 14 4"/>',
   };
   const ACT = {
     basis: (v) => { state.basis = v; refresh(); }, play: (v) => play(v), step: (v) => goStep(+v), scene: (v) => goScene(v),
     back: () => { if (saved) { state.jd = saved.jd; state.place = saved.place; saved = null; } refresh(); document.querySelector('.moved')?.remove(); },
-    tog: (v) => { const k = ctls[v].key; state.p[k] = !state.p[k]; refresh(); }, seg: (v, el) => { const c = ctls[el.dataset.i]; c.set(state, v); refresh(); drawControls(); drawPlay(); if (c.view) look(scene().view); },
+    tog: (v) => { const k = ctls[v].key; state.p[k] = !state.p[k]; refresh(); }, seg: (v, el) => { const c = ctls[el.dataset.i]; c.set(state, v); if (playing) play(null); else refresh(); drawControls(); drawPlay(); if (c.view) look(scene().view); },
   };
   function sheet(v) { $('app').dataset.sheet = v; }
 

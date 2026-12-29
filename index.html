@@ -60,8 +60,8 @@ h2,h3,h4,p{margin:0}
 .step p{margin-top:6px;color:#d3dcd9;text-wrap:pretty;max-width:62ch}
 .step p b{color:var(--ink);font-weight:700}
 .step .nav{display:flex;align-items:center;gap:8px;margin-top:12px}
-.dots{display:flex;flex:1;justify-content:center}
-.dots button{width:22px;height:38px;display:grid;place-items:center}
+.dots{display:flex;flex:1;min-width:0;justify-content:center}
+.dots button{flex:0 1 22px;min-width:0;height:38px;display:grid;place-items:center}
 .dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:#48606a}.dots button[aria-current=true]::before{background:var(--gold);transform:scale(1.35)}
 .btn{min-height:40px;padding:7px 16px;border:1px solid var(--line);border-radius:8px;font-weight:600;font-size:14px}
 .btn.pri{background:var(--ink);border-color:var(--ink);color:#10191c}.btn:disabled{opacity:.35;cursor:default}
@@ -97,7 +97,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:38px;padding:7px 0;fon
 .months{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:5px;margin-top:8px}.months>div{display:grid;padding:6px 9px;border-radius:8px;border:1px solid transparent;background:var(--slab-2);font-size:12px;line-height:1.4;color:var(--mut)}.months b{font-size:15px;color:var(--ink)}.months .leap{background:#5a2c22;color:#f3cfc7}.months .on{border-color:var(--gold)}
 .cal{margin:0;border-bottom:1px solid var(--line)}.cal summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-weight:400}.cal .hj{color:var(--mut)}.cal .when{margin-left:auto;font-size:12.5px;color:var(--mut)}.cal em{flex-basis:100%;font-style:normal;font-size:12.5px;color:var(--gold)}.cal p{font-size:14px;margin-bottom:9px}.cal .note{margin-bottom:12px}
 
-#tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(6,1fr);background:var(--stone);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--stone);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #tabs button{display:grid;justify-items:center;gap:2px;padding:7px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
 #tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 #tabs button[aria-selected=true]{color:var(--gold)}
@@ -151,6 +151,7 @@ dialog::backdrop{background:rgba(5,9,11,.66)}dialog h2{font-size:17px;margin-bot
 <script src="./assets/kit.js"></script>
 <script src="./assets/scenes-sky.js"></script>
 <script src="./assets/scenes-orbit.js"></script>
+<script src="./assets/scenes-axis.js"></script>
 <script src="./assets/app.js"></script>
 </body>
 </html>

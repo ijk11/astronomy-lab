@@ -1,10 +1,10 @@
 /* 천문연구 — 앱 껍데기 캐시.
    VERSION 은 손으로 고치지 않는다. node tools/stamp.mjs 가 파일 내용의 지문으로 새로 찍는다. */
-const VERSION = 'astronomy-lab-c2d9c0cdce88';
+const VERSION = 'astronomy-lab-dd73122d60d3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/three.bundle.js', './assets/coast.js', './assets/astro.js', './assets/content.js',
-  './assets/kit.js', './assets/scenes-sky.js', './assets/scenes-orbit.js', './assets/app.js',
+  './assets/kit.js', './assets/scenes-sky.js', './assets/scenes-orbit.js', './assets/scenes-axis.js', './assets/app.js',
   './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable-512.png',
 ];
 

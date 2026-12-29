@@ -7,6 +7,7 @@
    4. 표준시  대한민국 표준시·서머타임 이력, 시계 ↔ 세계시
    5. 읽기    한 순간을 네 가지 시각 기준으로 읽기, 네 기둥
    6. 역법    평기·정기 절기, 태음태양력의 달과 윤달, 이슬람력 등의 설날
+   7. 자전축  장기 세차, 황도 경사각, 28수에서 본 동지점, 장동
    ══════════════════════════════════════════════════════════════════════ */
 var Astro = (function () {
 'use strict';
@@ -547,6 +548,73 @@ function lunarDate(jd, offset = 9) {
 /** 이슬람력(표 방식, 민용 기원) Y년 1월 1일의 일련번호 */
 const islamicNewYear = (Y) => (Y - 1) * 354 + Math.floor((3 + 11 * Y) / 30) + 1948440;
 
+/* ══════════════════════════ 7. 자전축 ══════════════════════════ */
+/* 장기 세차 — Vondrák, Capitaine & Wallace (2011), A&A 534 A22. 서기 2000년 앞뒤 20만 년까지 쓴다.
+   [주기(세기), cos 계수 둘, sin 계수 둘]. 단위는 각초. 계수는 ERFA ltpecl·ltpequ 에서 옮겼다. */
+const LTP_ECL = { pol: [[5851.607687, -0.1189, -0.00028913, 0.000000101], [-1600.8863, 1.1689818, -0.0000002, -0.000000437]], per: [
+  [708.15, -5486.751211, -684.66156, 667.66673, -5523.863691], [2309, -17.127623, 2446.28388, -2354.886252, -549.74745],
+  [1620, -617.517403, 399.671049, -428.152441, -310.998056], [492.2, 413.44294, -356.652376, 376.202861, 421.535876],
+  [1183, 78.614193, -186.387003, 184.778874, -36.776172], [622, -180.732815, -316.800070, 335.321713, -145.278396],
+  [882, -87.676083, 198.296701, -185.138669, -34.74445], [547, 46.140315, 101.135679, -120.97283, 22.885731]] };
+const LTP_EQU = { pol: [[5453.282155, 0.4252841, -0.00037173, -0.000000152], [-73750.93035, -0.7675452, -0.00018725, 0.000000231]], per: [
+  [256.75, -819.940624, 75004.344875, 81491.287984, 1558.515853], [708.15, -8444.676815, 624.033993, 787.163481, 7774.939698],
+  [274.2, 2600.009459, 1251.136893, 1251.296102, -2219.534038], [241.45, 2755.17563, -1102.212834, -1257.950837, -2523.969396],
+  [2309, -167.659835, -2660.66498, -2966.79973, 247.850422], [492.2, 871.855056, 699.291817, 639.744522, -846.485643],
+  [396.1, 44.769698, 153.16722, 131.600209, -1393.124055], [288.9, -512.313065, -950.865637, -445.040117, 368.526116],
+  [231.1, -819.415595, 499.754645, 584.522874, 749.045012], [1610, -538.071099, -145.18821, -89.756563, 444.704518],
+  [620, -189.793622, 558.116553, 524.42963, 235.934465], [157.87, -402.922932, -23.923029, -13.549067, 374.049623],
+  [220.3, 179.516345, -165.405086, -210.157124, -171.33018], [1200, -9.814756, 9.344131, -44.919798, -22.899655]] };
+const AS = DEG / 3600, EPS0 = 84381.406 * AS;
+function ltpSum(q, year) {
+  const t = (year - 2000) / 100; let a = 0, b = 0;
+  for (const [P, c1, c2, s1, s2] of q.per) { const w = 2 * Math.PI * t / P, c = Math.cos(w), s = Math.sin(w); a += c * c1 + s * s1; b += c * c2 + s * s2; }
+  for (let i = 3, x = 0, y = 0; i >= 0; i--) { x = x * t + q.pol[0][i]; y = y * t + q.pol[1][i]; if (!i) { a += x; b += y; } }
+  return [a * AS, b * AS];
+}
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (a) => { const n = Math.hypot(...a); return a.map((v) => v / n); };
+/** 그해의 천구 북극과 황도의 극 — J2000 적도 좌표의 단위 벡터 */
+function celestialPole(year) { const [x, y] = ltpSum(LTP_EQU, year); return [x, y, Math.sqrt(1 - x * x - y * y)]; }
+function eclipticPole(year) { const [p, q] = ltpSum(LTP_ECL, year), w = Math.sqrt(1 - p * p - q * q), s = Math.sin(EPS0), c = Math.cos(EPS0); return [p, -q * c - w * s, -q * s + w * c]; }
+
+/**
+ * 그해 자전축의 자리.
+ *   X·Y·Z   별에 붙은 황도 좌표계의 세 축(J2000 적도 좌표). Z 는 그해 황도의 극이고,
+ *           X 는 2000년의 춘분점을 황도가 기운 만큼만 최소한으로 옮긴 것이다. 그래서 별은 거의 멈춰 있다.
+ *   eps     황도 경사각(도)
+ *   prec    춘분점이 2000년 자리에서 서쪽으로 물러난 각(도, 앞선 해는 음수)
+ */
+function axisAt(year) {
+  const P = celestialPole(year), E = eclipticPole(year), E0 = [0, -Math.sin(EPS0), Math.cos(EPS0)];
+  const v = cross3(E0, E), c = dot3(E0, E), X0 = [1, 0, 0], vx = cross3(v, X0), k = dot3(v, X0) / (1 + c);
+  const X = unit3(X0.map((q, i) => q * c + vx[i] + v[i] * k)), Y = cross3(E, X), G = unit3(cross3(P, E));
+  const eq = Math.atan2(dot3(G, Y), dot3(G, X)) / DEG, guess = (year - 2000) * 50.29 / 3600;
+  return { year, P, E, G, X, Y, eps: Math.acos(dot3(P, E)) / DEG, prec: -eq + 360 * Math.round((guess + eq) / 360) };
+}
+/** 고유운동까지 넣은 별의 방향. star = [적경, 적위, μα*, μδ](도, 0.001″/년, 1991.25년 기준) */
+function starVector(star, year) {
+  const a = star[0] * DEG, d = star[1] * DEG, t = (year - 1991.25) * AS / 1000, u = star[2] * t, w = star[3] * t;
+  return unit3([Math.cos(d) * Math.cos(a) - Math.sin(a) * u - Math.sin(d) * Math.cos(a) * w, Math.cos(d) * Math.sin(a) + Math.cos(a) * u - Math.sin(d) * Math.sin(a) * w, Math.sin(d) + Math.cos(d) * w]);
+}
+/** 별에 붙은 황도 좌표(도). ax = axisAt(year) */
+function eclipticOf(v, ax) { return { lon: mod360(Math.atan2(dot3(v, ax.Y), dot3(v, ax.X)) / DEG), lat: Math.asin(dot3(v, ax.E)) / DEG }; }
+/** 별과 북극 사이의 각(도) */
+const poleDistance = (star, ax) => Math.acos(Math.min(1, dot3(starVector(star, ax.year), ax.P))) / DEG;
+/** 그해 분점으로 잰 적경(도) */
+function raOf(star, ax) { const v = starVector(star, ax.year); return mod360(Math.atan2(dot3(v, cross3(ax.P, ax.G)), dot3(v, ax.G)) / DEG); }
+/** 동지점(적경 270°)이 28수의 어디에 있나. du 는 거성에서 잰 옛 도수(한 바퀴 365.2575도, 수시력) */
+function solsticeMansion(ax, xiu) {
+  let hit = null;
+  xiu.forEach((x, i) => { const d = mod360(270 - raOf(x.slice(2), ax)); if (!hit || d < hit.deg) hit = { i, cn: x[0], ko: x[1], deg: d }; });
+  hit.du = hit.deg * 365.2575 / 360; return hit;
+}
+/** 장동(각초) — Meeus 22장의 간이식. omega 는 달 궤도 승교점의 황경(도) */
+function nutation(jd) {
+  const T = (jd - 2451545) / 36525, O = 125.04452 - 1934.136261 * T, Ls = 280.4665 + 36000.7698 * T, Lm = 218.3165 + 481267.8813 * T, K = (d) => Math.cos(d * DEG);
+  return { omega: mod360(O), psi: -17.20 * S(O) - 1.32 * S(2 * Ls) - 0.23 * S(2 * Lm) + 0.21 * S(2 * O), eps: 9.20 * K(O) + 0.57 * K(2 * Ls) + 0.10 * K(2 * Lm) - 0.09 * K(2 * O) };
+}
+
 const place = (lon, lat, region = 'KR') => ({ lon, lat, region });
 
 return {
@@ -557,6 +625,7 @@ return {
   sexName, sexCn, sexIndex, hourOf, branchOfHour,
   standardTimeFor, clockToUT, utToClock, apparentToUT, readMoment, yearMonthPillars, dayHourPillars,
   lunarSui, lunarYear, lunarDate, islamicNewYear, place,
+  celestialPole, eclipticPole, axisAt, starVector, eclipticOf, poleDistance, raOf, solsticeMansion, nutation,
 };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Astro;
