@@ -1,4 +1,4 @@
-/* scenes-orbit.js — 한 해를 다루는 세 장면: 절기 · 달 · 역법 */
+/* scenes-orbit.js — 한 해를 다루는 두 장면: 절기 · 달 */
 var Orbital = (function () {
   'use strict';
   const A = Astro;
@@ -184,79 +184,5 @@ var Orbital = (function () {
       <p>초하루는 삭의 <b>순간이 든 날</b>이다. 어느 자오선의 자정으로 하루를 끊느냐에 따라 날짜가 달라지므로 한국(135°)과 중국(120°)의 음력은 드물게 하루, 때로는 한 달까지 어긋난다. 여기서는 어느 해든 현행 규칙(135°)으로 셈하므로 옛 역서와는 다를 수 있다.</p>`,
   };
 
-  /* ═════════════════════════ 6. 역법 — 어긋남의 역사 ═════════════════════════ */
-  const TROP = 365.24219;
-  const SERIES = [
-    { id: 'lichun', name: '입춘 (사주의 새해)', color: C.true }, { id: 'greg', name: '양력 1월 1일', color: C.mean },
-    { id: 'seol', name: '음력 설', color: C.local }, { id: 'islam', name: '이슬람력 새해', color: C.qing }, { id: 'egypt', name: '윤일 없는 365일력', color: C.violet },
-  ];
-  const DRIFT = ['julian', 'taichu', 'yuanjia', 'xuanming', 'daming', 'shoushi', 'shixian'];
-  const calOf = (id) => CONTENT.calendars.find((c) => c.id === id);
-  const historyScene = {
-    id: 'history', tab: '역법', title: '역법은 어긋남과의 싸움이다',
-    view: (st) => (st.p.drift ? { az: 215, el: 24, r: 2.35 } : { az: 292, el: 22, r: 2.75 }),
-    build(g) {
-      this.tw = new T.Group(); this.dr = new T.Group(); g.add(this.tw, this.dr); this.H = 3.6;
-      const base = dial(2.5, (d) => { d.circle(1.72, 'rgba(255,184,61,.6)', 2); d.circle(2.48, 'rgba(255,184,61,.45)', 1.6); A.TERMS.forEach(([ko, , lon], i) => { d.tick(lon, 1.72, i % 2 ? 1.8 : 1.86, 'rgba(255,184,61,.8)', 2); d.text(ko, lon, 2.12, .24, i % 2 ? '#cdbf9b' : '#ffdc98', 'sans', i % 2 ? 550 : 700); }); });
-      base.position.y = -this.H / 2 - .1; this.tw.add(base);
-      const cyl = new T.Mesh(new T.CylinderGeometry(1.68, 1.68, this.H, 64, 1, true), new T.MeshBasicMaterial({ color: '#4d7484', transparent: true, opacity: .1, side: T.DoubleSide, depthWrite: false })); this.tw.add(cyl);
-      this.tw.add(line([new T.Vector3(0, -this.H / 2, 0), new T.Vector3(0, this.H / 2, 0)], C.faint, 1.2, { opacity: .5 }));
-      this.pts = new T.Group(); this.tw.add(this.pts); this.tl = []; this.dl = [];
-      this.now = line(arcPoints(1.72, 0, 360), '#ffffff', 2, { opacity: .8 }); this.tw.add(this.now); this.lnow = label(this.tw, '', polar(230, 1.72), { prio: 11, cls: 'sm' });
-      this.rows = DRIFT.map((id, i) => {
-        const y = 1.35 - i * .45, G = new T.Group(); G.position.y = y; this.dr.add(G); G.add(line(arcPoints(2, 0, 360), C.faint, 1.4, { opacity: .5 }));
-        const arc = line(arcPoints(2, 0, 1), C.local, 7), dot = Kit.ball(.07, C.local, 14); G.add(arc, dot);
-        return { id, arc, dot, L: label(dot, '', new T.Vector3(0, 0, 0), { color: C.line, prio: 9 - i, cls: 'sm', dy: -15 }) };
-      });
-      this.dr.add(line([polar(200, 2).setY(1.6), polar(200, 2).setY(-1.6)], C.true, 3)); this.lz = label(this.dr, '진짜 동지', polar(200, 2).setY(1.95), { color: C.true, prio: 10 });
-    },
-    rebuild(year) {
-      const y0 = Math.floor((year - 15) / 10) * 10; if (y0 === this.y0) return; this.y0 = y0; const n = 60, H = this.H;
-      Kit.clear(this.pts); this.tl.forEach((l) => l.remove()); this.tl = [];
-      const j0 = A.toJD(y0, 1, 1), h = (j) => (j - j0) / TROP / n * H - H / 2, at = (j) => polar(A.sunApparentLongitude(j), 1.72).setY(h(j)), K = 9 / 24; this.hOf = h;
-      const yrs = Array.from({ length: n + 1 }, (_, i) => y0 + i), list = {
-        lichun: yrs.map((y) => A.termsOfYear(y)[0].jd), greg: yrs.map((y) => A.toJD(y, 1, 1) - K), seol: yrs.map((y) => A.lunarYear(y)[0].start), egypt: yrs.map((_, i) => j0 + 365 * i - K),
-        islam: (() => { const o = []; for (let Y = Math.floor((y0 - 622) * 1.0307); ; Y++) { const j = A.islamicNewYear(Y) - .5; if (j > j0 + n * TROP) break; if (j >= j0) o.push(j); } return o; })(),
-      };
-      for (const s of SERIES) {
-        const G = new T.Group(); G.userData.id = s.id; const js = list[s.id], pts = [];
-        js.forEach((j, i) => { // 이웃 점 사이는 원통 면을 따라 잇는다
-          const a = A.sunApparentLongitude(j); if (i) { const b = A.sunApparentLongitude(js[i - 1]), d = ((a - b + 540) % 360) - 180, st = Math.max(1, Math.ceil(Math.abs(d) / 6)); for (let k = 1; k <= st; k++) pts.push(polar(b + d * k / st, 1.72).setY(h(js[i - 1]) + (h(j) - h(js[i - 1])) * k / st)); } else pts.push(at(j));
-          const b = Kit.ball(.03, s.color, 8); b.position.copy(at(j)); G.add(b); });
-        G.add(line(pts, s.color, s.id === 'lichun' || s.id === 'greg' ? 3.4 : 2, { opacity: .8 })); this.pts.add(G);
-        const where = at(js[Math.round((js.length - 1) * { lichun: 1, greg: .74, seol: .5, egypt: .92, islam: .62 }[s.id])]), L = label(G, s.name, where.add(new T.Vector3(0, s.id === 'lichun' ? .16 : 0, 0)), { color: s.color, prio: 7 }); L.sid = s.id; this.tl.push(L);
-      }
-    },
-    update(R, st) {
-      const dr = !!st.p.drift; this.dr.visible = dr; this.tw.visible = !dr;
-      if (!dr) { this.rebuild(R.clock.year); const only = st.p.only; for (const G of this.pts.children) Kit.fade(G, !only || G.userData.id === only ? 1 : .15); this.tl.forEach((l) => l.show(!only || l.sid === only)); this.now.position.y = this.hOf(R.jd); this.lnow.set(R.clock.year + '년').move(polar(248, 1.72).setY(this.hOf(R.jd))); return; }
-      const N = st.p.years ?? 1000;
-      for (const r of this.rows) { const c = calOf(r.id), d = (c.year - TROP) * N, a = d * .98565 * 4, col = st.p.cal === c.id ? '#ffffff' : Math.abs(d) < 1 ? C.qing : C.local;
-        setLine(r.arc, arcPoints(2, 200, 200 + (Math.abs(a) < .3 ? .3 : a))); r.dot.position.copy(polar(200 + a, 2)); r.arc.material.color.set(col); r.dot.material.color.set(col); r.L.set(`${c.id === 'julian' ? '사분력·율리우스력' : c.id === 'shoushi' ? '수시력·그레고리력' : c.name.split(' ·')[0]} ${Fmt.sign(d, 1)}일`); }
-    },
-    hud(R, st) {
-      if (st.p.drift) return `<b style="color:${C.local}">세실의 오차</b><span class="big">${(st.p.years ?? 1000).toLocaleString()}년 뒤</span><span>달력의 동지가 밀린 날수(각도는 4배 과장)</span>`;
-      const o = SERIES.find((s) => s.id === st.p.only); return `<b style="color:${o ? o.color : C.line}">${o ? o.name : '다섯 가지 새해'}</b><span class="big">${this.y0}~${this.y0 + 60}</span><span>둘레는 계절, 높이는 해</span>`;
-    },
-    live(R, st) {
-      return `<div class="cals">${CONTENT.calendars.map((c) => { const d = (c.year - TROP) * 1000; return `<details class="cal"${st.p.cal === c.id ? ' open' : ''} data-cal="${c.id}"><summary><b>${c.name}</b>${c.cn ? ` <span class="hj">${c.cn}</span>` : ''}<span class="when">${c.when}</span>${c.korea ? `<em>${c.korea}</em>` : ''}</summary>
-        <p>${c.gist}</p><div class="kv"><div><span>한 해</span><b>${c.yearText}일</b></div><div><span>한 달</span><b>${c.monthText ? c.monthText + '일' : '달과 무관'}</b></div><div><span>천 년이면</span><b>${Fmt.sign(d, 1)}일</b></div><div><span>절기 · 초하루</span><b>${c.qi ? `${c.qi} · ${c.shuo}` : '—'}</b></div></div><p class="note">근거: ${c.basis}</p></details>`; }).join('')}</div>`;
-    },
-    controls: [{ type: 'seg', label: '보기', opts: [['tw', '새해의 탑'], ['dr', '쌓이는 오차']], get: (s) => (s.p.drift ? 'dr' : 'tw'), set: (s, v) => { s.p.drift = v === 'dr'; }, view: true },
-      { type: 'seg', label: '새해', when: (s) => !s.p.drift, opts: [['', '모두'], ['lichun', '입춘'], ['greg', '양력'], ['seol', '음력'], ['islam', '이슬람'], ['egypt', '365일']], get: (s) => s.p.only || '', set: (s, v) => { s.p.only = v; } },
-      { type: 'slider', label: '연도', when: (s) => !s.p.drift, min: 1700, max: 2100, step: 1, get: (s, R) => R.clock.year, set: (s, v, app) => app.setYear(v), fmt: (v) => v + '년' },
-      { type: 'slider', label: '흐른 햇수', when: (s) => s.p.drift, min: 0, max: 2000, step: 10, get: (s) => s.p.years ?? 1000, set: (s, v) => { s.p.years = v; }, fmt: (v) => v.toLocaleString() + '년' }],
-    steps: [
-      { t: '새해는 계절의 어디에 떨어지는가', x: '원통의 둘레가 한 해의 계절이고, 위로 갈수록 나중 해다. 역법마다 새해 첫날을 점으로 찍어 60년을 쌓았다. <b>곧게 선 줄은 해를 따르는 달력</b>, 비스듬히 감기는 줄은 해를 놓친 달력이다.', do: (s) => { s.p.drift = false; s.p.only = ''; } },
-      { t: '순태음력 — 달만 따르면', x: '이슬람력은 달 열둘을 한 해로 치고 윤달을 두지 않는다. 해마다 11일씩 앞당겨져 <b>약 33년이면 계절을 한 바퀴</b> 돈다. 새해가 여름에도 겨울에도 온다.', do: (s) => { s.p.drift = false; s.p.only = 'islam'; } },
-      { t: '태음태양력 — 둘 다 붙잡으면', x: '음력 설은 해마다 들쭉날쭉하지만 <b>대한과 우수 사이를 벗어나지 않는다</b>. 밀리면 윤달이 되돌려 놓기 때문이다. 우리가 써 온 역법은 모두 이 부류이고, 그래서 이름은 음력이어도 절반은 양력이다.', do: (s) => { s.p.drift = false; s.p.only = 'seol'; } },
-      { t: '사주의 새해는 순수한 태양력', x: '입춘은 황경 315°라는 <b>각도</b>로 정해지니 한 치도 흔들리지 않고 곧게 선다. 연주와 월주는 이 줄을 따른다. 사주가 음력을 쓴다는 말은 반만 맞다. 네 기둥 가운데 달의 위상을 보는 것은 하나도 없다.', do: (s) => { s.p.drift = false; s.p.only = 'lichun'; } },
-      { t: '끝수 하나가 천 년을 가른다', x: '1년을 365.25일로 잡으면 천 년 뒤 동지가 <b>8일</b> 어긋난다. 역법을 거듭 고친 까닭이 여기 있다. 태초력에서 대명력을 거쳐 수시력에 이르면 어긋남이 하루 아래로 줄어든다. 아래에서 햇수를 늘려 보라.', do: (s) => { s.p.drift = true; s.p.years = 1000; } },
-      { t: '숫자에서 하늘로', x: '수시력은 1년의 길이를 거의 완벽하게 맞혔다. 시헌력이 바꾼 것은 길이가 아니라 <b>방법</b>이다. 절기를 시간이 아닌 태양의 실제 각도로 나누었다. 절기 탭의 노란 살과 파란 살이 그 차이다. 아래 목록에서 역법을 하나씩 열어 보라.', do: (s) => { s.p.drift = true; s.p.years = 2000; } },
-    ],
-    deep: () => `<h4>한국에서 쓴 역법</h4><p>백제는 원가력을, 신라는 인덕력·대연력·선명력을 썼다. 고려는 건국 뒤 선명력을 이어 쓰다가 원의 수시력으로 옮겨 갔는데, 그 해를 두고는 자료마다 말이 다르다. 조선은 세종 때 한양을 기준으로 한 칠정산을 만들었고(1444), 1654년부터 시헌력을, 1896년 1월 1일부터 태양력을 썼다.</p>
-      <p>어긋남은 평균 태양년 365.24219일을 기준으로 셈했다. 1년의 길이 자체도 천 년에 몇 초쯤 달라지므로 먼 과거의 값은 어림이다.</p>`,
-  };
-
-  Scenes.push(orbitScene, moonScene, historyScene);
+  Scenes.push(orbitScene, moonScene);
 })();

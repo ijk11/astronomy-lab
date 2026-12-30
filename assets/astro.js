@@ -348,6 +348,11 @@ function newMoonJD(k) {
   nmCache.set(k, out);
   return out;
 }
+/** k 번째 평균 삭(평삭) — 해와 달이 고르게 걷는다고 본 순간, 세계시 율리우스일 */
+function meanNewMoonJD(k) {
+  const T = k / 1236.85, j = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T - 0.00000015 * T ** 3, c = fromJD(j);
+  return j - deltaT(c.year, c.month) / 86400;
+}
 /** 이 순간이거나 그보다 앞선 마지막 삭의 번호 */
 function lastNewMoonK(jd) {
   let k = Math.floor((jd - 2451550.1) / 29.530588861) + 1;
@@ -621,7 +626,7 @@ return {
   DEG, mod360, TERMS, STEMS, BRANCHES, KR_TZ_HISTORY, KR_DST,
   sunApparentLongitude, sunPosition, obliquity, orbit, trueAnomaly, deltaT, toJD, fromJD, dayNumber,
   termsOfYear, meanTermsOfYear, solsticeOf, equationOfTime, eotParts,
-  moonPosition, newMoonJD, lastNewMoonK,
+  moonPosition, newMoonJD, meanNewMoonJD, lastNewMoonK,
   sexName, sexCn, sexIndex, hourOf, branchOfHour,
   standardTimeFor, clockToUT, utToClock, apparentToUT, readMoment, yearMonthPillars, dayHourPillars,
   lunarSui, lunarYear, lunarDate, islamicNewYear, place,

@@ -125,5 +125,20 @@ console.log('\n[9] 자전축 — 현대 식, 그리고 원나라의 실측과 �
   // 장동을 뺀 절기 시각의 차 = Δψ / 태양의 하루 걸음
   let mx = 0; for (let j = 2451545; j < 2451545 + 6800; j += 5) mx = Math.max(mx, Math.abs(A.nutation(j).psi)); ok('장동은 절기를 최대 7분 남짓 옮긴다', mx / 3548.2 * 1440 > 6.9 && mx / 3548.2 * 1440 < 7.8, (mx / 3548.2 * 1440).toFixed(1) + '분');
 }
+console.log('\n[10] 궤도 위의 달력 — 본문에 적은 수치');
+{
+  const L = A.sunApparentLongitude, d = (a, b) => ((a - b + 540) % 360 + 360) % 360 - 180, ys = Array.from({ length: 401 }, (_, i) => 1700 + i);
+  const seol = ys.map((y) => L(A.lunarYear(y)[0].start)), out = seol.filter((l) => l < 300 || l > 330);
+  ok('설은 대한~우수, 넘어도 1.1° 안', out.length < 20 && out.every((l) => l > 330 && l < 331.1), `401년에 ${out.length}번 넘음`);
+  const st = seol.slice(1).map((l, i) => d(l, seol[i])), back = st.filter((x) => x < 0), fwd = st.filter((x) => x > 0);
+  ok('설은 11°쯤 물러나고 윤달 뒤 19°쯤 돌아온다', back.every((x) => x > -11.8 && x < -10.4) && fwd.every((x) => x > 18.4 && x < 19.4));
+  ok('입춘 새해는 제자리', ys.every((y) => Math.abs(d(L(A.termsOfYear(y)[0].jd), 315)) < .01));
+  let h = 0, tr = 0, me = 0; for (let k = -1200; k < 1230; k++) { const t = A.newMoonJD(k), m = A.meanNewMoonJD(k), e = (j) => Math.abs(d(A.moonPosition(j).lon, L(j))); h = Math.max(h, Math.abs(t - m) * 24); tr = Math.max(tr, e(t)); me = Math.max(me, e(m)); }
+  ok('진짜 삭에는 달과 해가 나란하다', tr < .1, tr.toFixed(3) + '°');
+  ok('평삭은 14시간 남짓, 7° 남짓까지 어긋난다', h > 13.5 && h < 14.6 && me > 7 && me < 7.6, `${h.toFixed(1)}시간 ${me.toFixed(1)}°`);
+  const g = (n) => A.dayNumber(2001 + n, 1, 1) - A.dayNumber(2001, 1, 1) - n * 365.24219, all = Array.from({ length: 401 }, (_, n) => g(n));
+  ok('그레고리력은 400년 동안 −1.4~+0.8일, 끝에는 0.12일', Math.min(...all) > -1.4 && Math.max(...all) < .8 && Math.abs(g(400) - .124) < 1e-3);
+  const km = .24219 * 2 * Math.PI * 149597870.7 / 365.25636; ok('0.24일은 약 62만 km, 지구 지름의 49배', Math.abs(km - 623252) < 500 && Math.round(km / 12742) === 49);
+}
 console.log(`\n통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

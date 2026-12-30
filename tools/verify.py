@@ -75,6 +75,12 @@ with sync_playwright() as p:
           await new Promise(r=>setTimeout(r,1000));on=false;const y=App.state.p[p];App.play(null);return{fps:n,y,same:App.R.jd===j}}""", [kind, key])
         ok(f"axis {kind}", r["y"] is not None and r["same"], f"{r['fps']:.0f}fps, {r['y']:.1f}, 기준 순간 그대로 {r['same']}")
 
+    for step, kind, key in [(0, "month", "t"), (3, "year", "t"), (5, "eon", "n"), (8, "lift", "lift"), (9, "eon", "years")]:
+        page.evaluate(f"App.goScene('history',true);App.goStep({step},true)")
+        r = page.evaluate("""async([k,p])=>{const j=App.R.jd,a=App.state.p[p];let n=0,on=true;const f=()=>{n++;on&&requestAnimationFrame(f)};requestAnimationFrame(f);App.play(k);
+          await new Promise(r=>setTimeout(r,1500));on=false;const y=App.state.p[p];App.play(null);return{fps:n/1.5,a,y,same:App.R.jd===j}}""", [kind, key])
+        ok(f"history {kind} {key}", r["y"] != r["a"] and r["same"], f"{r['fps']:.0f}fps, {r['a']} → {r['y']:.2f}, 기준 순간 그대로 {r['same']}")
+
     print("\n조작")
     page.evaluate("App.goScene('clock',true);App.goStep(0,true)")
     page.click("#moment")
@@ -98,7 +104,7 @@ with sync_playwright() as p:
     page.evaluate("navigator.serviceWorker.ready.then(()=>1)")
     page.wait_for_timeout(500)
     keys = page.evaluate("caches.keys().then(async k=>[k,(await (await caches.open(k[0])).keys()).length])")
-    ok("껍데기 캐시", keys[1] >= 15, keys)
+    ok("껍데기 캐시", keys[1] >= 16, keys)
     srv.shutdown(); srv.server_close(); ctx.set_offline(True)
     try:
         page.reload(); page.wait_for_function("window.App && App.R", timeout=8000)

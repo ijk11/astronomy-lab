@@ -63,7 +63,7 @@ var App = (function () {
   }
 
   /* ── 시간 흘리기 ── */
-  const SPEED = { day: 1 / 20, month: 2.2, year: 16 }, PLAY = { clock: ['day', 'year'], dial: ['day', 'year'], eot: ['year'], orbit: ['year'], moon: ['month', 'year'], history: [] }, PNAME = { day: '하루 재생', month: '한 달 재생', year: '한 해 재생', eon: '세월 재생', tilt: '기울기 재생', nut: '장동 재생', wob: '극운동 재생' };
+  const SPEED = { day: 1 / 20, month: 2.2, year: 16 }, PLAY = { clock: ['day', 'year'], dial: ['day', 'year'], eot: ['year'], orbit: ['year'], moon: ['month', 'year'], history: [] }, PNAME = { day: '하루 재생', month: '한 달 재생', year: '한 해 재생', eon: '세월 재생', lift: '탑 세우기', tilt: '기울기 재생', nut: '장동 재생', wob: '극운동 재생' };
   function advance(dt) {
     if (scene().flow) { scene().flow(playing.kind, dt, state, R); return refresh(true); }   // 기준 순간은 건드리지 않는다
     forget();
